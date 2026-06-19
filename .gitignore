@@ -1,0 +1,10 @@
+# Forge/下载产物与运行时文件，不入库
+server/libraries/
+server/forge-installer.jar
+server/forge-installer.jar.log
+server/*.jar
+server/mods/*.jar
+server/world/
+server/logs/
+server/crash-reports/
+pack.zip
