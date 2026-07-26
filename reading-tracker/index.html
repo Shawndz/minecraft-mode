@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>朗读流畅度追踪</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="朗读追踪">
+<meta name="theme-color" content="#1f6feb">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <h1>朗读流畅度追踪</h1>
+  <div class="topbar-right">
+    <span id="todayBadge" class="badge"></span>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist">
+  <button class="tab active" data-view="entry" role="tab">今日录入</button>
+  <button class="tab" data-view="chart" role="tab">折线图</button>
+  <button class="tab" data-view="cards" role="tab">卡组</button>
+  <button class="tab" data-view="history" role="tab">历史</button>
+  <button class="tab" data-view="export" role="tab">导出</button>
+  <button class="tab" data-view="more" role="tab">更多</button>
+</nav>
+
+<main>
+
+<!-- ===================== 今日录入 ===================== -->
+<section class="view" id="view-entry">
+  <div class="readout" id="readout">
+    <div class="readout-cell">
+      <div class="readout-num" id="outWcpm">—</div>
+      <div class="readout-cap">WCPM</div>
+    </div>
+    <div class="readout-cell">
+      <div class="readout-num" id="outAcc">—</div>
+      <div class="readout-cap">准确率</div>
+    </div>
+  </div>
+  <div class="verdict" id="verdict">填了总词数和错误次数就会自动判定。</div>
+  <div class="band-hint" id="bandHint" hidden></div>
+
+  <form id="entryForm" autocomplete="off">
+    <div class="field">
+      <label for="fDate">日期</label>
+      <input type="date" id="fDate" required>
+    </div>
+
+    <div class="field">
+      <label for="fText">文本名</label>
+      <input type="text" id="fText" list="textList" placeholder="如 Book4-4 或 The Mantis" required>
+      <datalist id="textList"></datalist>
+    </div>
+
+    <div class="field">
+      <label>类型</label>
+      <div class="segmented" id="fType" data-value="cold">
+        <button type="button" class="seg active" data-value="cold">冷读</button>
+        <button type="button" class="seg" data-value="warm">热读</button>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label for="fTotal">总词数（1 分钟）</label>
+        <input type="number" id="fTotal" inputmode="numeric" pattern="[0-9]*" min="0" step="1" required>
+      </div>
+      <div class="field">
+        <label for="fErrors">错误次数</label>
+        <input type="number" id="fErrors" inputmode="numeric" pattern="[0-9]*" min="0" step="1" value="0" required>
+        <p class="hint">按次数算，不按词算。同一个词错三次记 3。</p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>错词（一行一个：<code>词 (错在哪个位置)</code>）</label>
+      <textarea id="fPaste" rows="3" placeholder="hurdles (es 读成 is)&#10;small (只对了 s，读成 some)"></textarea>
+      <button type="button" class="btn ghost" id="btnParse">解析成条目</button>
+      <div id="wordRows" class="word-rows"></div>
+      <button type="button" class="btn ghost" id="btnAddWord">＋ 加一个错词</button>
+      <p class="warn-line" id="countWarn" hidden></p>
+      <p class="hint">分类跟<strong>错误位置</strong>走，不跟词里有什么拼写走。hurdles 的 ur 读对了、错在词尾 es → 算「词尾不稳」。</p>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>用药状态</label>
+        <div class="segmented" id="fMed" data-value="off">
+          <button type="button" class="seg" data-value="on">服</button>
+          <button type="button" class="seg active" data-value="off">停</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>作废（注意错击穿）</label>
+        <label class="switch">
+          <input type="checkbox" id="fVoid">
+          <span>这个点作废，不上图、次日重测</span>
+        </label>
+        <p class="hint" id="voidHint" hidden></p>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="fNote">备注</label>
+      <input type="text" id="fNote" placeholder="可留空">
+    </div>
+
+    <div class="actions">
+      <button type="submit" class="btn primary big" id="btnSave">保存这一遍</button>
+      <button type="button" class="btn ghost" id="btnClear">清空</button>
+    </div>
+  </form>
+
+  <div class="card" id="todayList"></div>
+  <div class="card" id="advicePanel"></div>
+</section>
+
+<!-- ===================== 折线图 ===================== -->
+<section class="view" id="view-chart" hidden>
+  <div class="card">
+    <h2>WCPM 折线图</h2>
+    <p class="hint">主线只画冷读。热读空心不连线，热读没过线不上图，作废点画 ✗。点任意一个点看当天详情。</p>
+    <div id="mainChart" class="chart-wrap"></div>
+  </div>
+  <div class="card">
+    <h2>负荷计：词尾错 vs WCPM</h2>
+    <p class="hint">词尾错的数量随认知负荷升高而升高，所以可以当负荷计用。看两条线是否同向。</p>
+    <div id="loadChart" class="chart-wrap"></div>
+  </div>
+  <div class="card">
+    <h2>孩子手画折线图</h2>
+    <p class="hint">画图这一步保留在纸上 —— 那是给孩子的激励，应用不取代。这里只把今天要画的数字摆出来。</p>
+    <div id="paperNumbers"></div>
+  </div>
+</section>
+
+<!-- ===================== 卡组 ===================== -->
+<section class="view" id="view-cards" hidden>
+  <div class="card">
+    <h2>今天该练这几张</h2>
+    <p class="hint">每天只轮 6–8 张，优先挑最久没练的、连对次数少的。连续两次全对自动退役。</p>
+    <div id="todayCards" class="card-grid"></div>
+    <button type="button" class="btn ghost" id="btnReshuffle">重新挑一组</button>
+  </div>
+  <div class="card" id="cardCandidates"></div>
+  <div class="card">
+    <h2>全部在役卡片</h2>
+    <div id="activeCards" class="card-list"></div>
+    <div class="field-row add-card">
+      <input type="text" id="newCardFace" placeholder="卡面，如 fake / tack">
+      <input type="text" id="newCardGroup" placeholder="组别">
+      <button type="button" class="btn" id="btnAddCard">加卡</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>已退役</h2>
+    <div id="retiredCards" class="card-list"></div>
+  </div>
+</section>
+
+<!-- ===================== 历史 ===================== -->
+<section class="view" id="view-history" hidden>
+  <div class="card">
+    <h2>错词汇总看板</h2>
+    <p class="hint">按出现次数排序。用它判断哪个词该进卡组。</p>
+    <div id="wordBoard" class="table-wrap"></div>
+  </div>
+  <div class="card">
+    <h2>全部记录</h2>
+    <div class="filters">
+      <select id="filterText"><option value="">全部文本</option></select>
+      <select id="filterBook"><option value="">全部册</option></select>
+      <select id="filterType">
+        <option value="">冷读+热读</option>
+        <option value="cold">只看冷读</option>
+        <option value="warm">只看热读</option>
+      </select>
+    </div>
+    <div id="historyList" class="table-wrap"></div>
+  </div>
+</section>
+
+<!-- ===================== 导出 ===================== -->
+<section class="view" id="view-export" hidden>
+  <div class="card">
+    <h2>表格导出</h2>
+    <div class="field-row">
+      <div class="field"><label for="expFrom">从</label><input type="date" id="expFrom"></div>
+      <div class="field"><label for="expTo">到</label><input type="date" id="expTo"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn" id="btnCSV">下载 CSV</button>
+      <button type="button" class="btn" id="btnTSV">复制制表符文本</button>
+      <button type="button" class="btn ghost" id="btnJSON">备份 JSON</button>
+    </div>
+    <pre id="tsvPreview" class="preview"></pre>
+  </div>
+  <div class="card">
+    <h2>给老师看的摘要（英文）</h2>
+    <div class="actions">
+      <button type="button" class="btn" id="btnSummary">生成</button>
+      <button type="button" class="btn ghost" id="btnCopySummary">复制</button>
+      <button type="button" class="btn ghost" id="btnSummaryFile">下载 .txt</button>
+    </div>
+    <pre id="summaryPreview" class="preview"></pre>
+  </div>
+</section>
+
+<!-- ===================== 更多 ===================== -->
+<section class="view" id="view-more" hidden>
+  <div class="card">
+    <h2>本周小结</h2>
+    <div id="weekly"></div>
+  </div>
+  <div class="card">
+    <h2>打印视图（A4，给老师）</h2>
+    <p class="hint">打印时只印折线图和当周记录。</p>
+    <button type="button" class="btn" id="btnPrint">打印 / 存 PDF</button>
+  </div>
+  <div class="card">
+    <h2>定制短文库</h2>
+    <div id="textLib"></div>
+    <div class="field-row add-text">
+      <input type="text" id="newTextName" placeholder="短文名">
+      <select id="newTextFamily"></select>
+      <input type="number" id="newTextWords" inputmode="numeric" placeholder="词数">
+      <button type="button" class="btn" id="btnAddText">加入</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>设置</h2>
+    <div class="field">
+      <label for="setFamily">当前目标拼写族</label>
+      <select id="setFamily"></select>
+    </div>
+    <div class="field">
+      <label for="setMode">当前档位</label>
+      <select id="setMode">
+        <option value="book">教材</option>
+        <option value="custom">定制短文</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="setCards">每天轮几张卡（6–8）</label>
+      <input type="number" id="setCards" inputmode="numeric" min="6" max="8" step="1">
+    </div>
+  </div>
+  <div class="card">
+    <h2>数据</h2>
+    <p class="hint">数据只存在这台设备的浏览器里，不联网、不上传。换设备前先备份 JSON。</p>
+    <div class="actions">
+      <label class="btn ghost file-btn">导入 JSON<input type="file" id="fileImport" accept=".json,application/json" hidden></label>
+      <button type="button" class="btn ghost" id="btnReseed">恢复到预填数据</button>
+      <button type="button" class="btn danger" id="btnWipe">清空全部记录</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>规则速查</h2>
+    <ul class="rules">
+      <li>WCPM ＝ 一分钟总词数 − 错误次数；准确率 ＝ WCPM ÷ 总词数。</li>
+      <li>错误按<strong>次数</strong>算，不按词算。</li>
+      <li>红线 95%：冷读没过线是「文本可能太难」，热读没过线是「这遍作废」。</li>
+      <li>热读两关：准确率 ≥95% <strong>且</strong> 速度落在 冷读WCPM ～ 冷读WCPM×1.15。超速不算赢。</li>
+      <li>换篇：热读比冷读快 ≥15%，或这篇已读满 4 遍。</li>
+      <li>分类跟<strong>错误位置</strong>走，不跟拼写走。</li>
+      <li>高频功能词默认注意错；年份读法不计错；降档只由解码错触发。</li>
+      <li>作废点不进折线图，但留在记录里。</li>
+    </ul>
+  </div>
+</section>
+
+</main>
+
+<!-- 详情弹层 -->
+<div class="modal" id="modal" hidden>
+  <div class="modal-box">
+    <button type="button" class="modal-close" id="modalClose">✕</button>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- 打印视图 -->
+<div id="printView" class="print-only"></div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/rules.js"></script>
+<script src="js/seed.js"></script>
+<script src="js/store.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/export.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

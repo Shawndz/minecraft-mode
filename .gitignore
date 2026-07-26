@@ -8,3 +8,6 @@ server/world/
 server/logs/
 server/crash-reports/
 pack.zip
+
+# 单文件打包产物（用 node reading-tracker/tools/build-single.js 现生成）
+reading-tracker/dist/

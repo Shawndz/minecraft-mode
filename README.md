@@ -9,6 +9,9 @@
 > 说明：本仓库运行/搭建于云端容器，**不是**可直接游玩的客户端。客户端请在你本地用
 > CurseForge App / GDLauncher / Prism 安装同名整合包，再连接本服务端。
 
+> 另：本仓库还放了一个与 Minecraft 无关的独立小应用 —— [`reading-tracker/`](reading-tracker/)，
+> 朗读流畅度追踪（纯前端单页应用）。两者互不影响。
+
 ## 目录
 
 ```
